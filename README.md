@@ -11,6 +11,8 @@ from the same QuPath project in the main QuPath viewer using a draggable divider
 3. Drag the divider in the viewer or use the slider above the image. Use the
    QuPath viewer controls to pan, zoom or rotate both images. Choose **Fit**
    to fit the comparison, and **Close** to return to the left image.
+   The names appear above the slider. QuPath's **Brightness/Contrast** controls
+   apply to both images when their channels match.
 
 To choose images manually, open the extension menu with fewer than two images
 selected, set the left and right images in the **Compare** tab, and click

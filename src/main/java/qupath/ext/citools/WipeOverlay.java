@@ -13,10 +13,13 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import org.slf4j.LoggerFactory;
@@ -87,6 +90,7 @@ final class WipeOverlay {
         private final List<Runnable> removePlaneListeners = new ArrayList<>();
         private final InvalidationListener resize = obs -> resizeOverlay();
         private final ChangeListener<Number> camera = (obs, before, after) -> syncCamera();
+        private final ChangeListener<Number> display = (obs, before, after) -> syncDisplay();
 
         Session(QuPathViewer left) {
             this.left = left;
@@ -158,9 +162,20 @@ final class WipeOverlay {
                 base.requestFocus();
             });
 
-            var toolbar = new HBox(8, label(leftName), slider, label(rightName), fit, close);
-            toolbar.setAlignment(Pos.CENTER);
-            toolbar.setMaxSize(720, StackPane.USE_PREF_SIZE);
+            var names = new GridPane();
+            names.setHgap(16);
+            var leftColumn = new ColumnConstraints();
+            leftColumn.setPercentWidth(50);
+            var rightColumn = new ColumnConstraints();
+            rightColumn.setPercentWidth(50);
+            names.getColumnConstraints().setAll(leftColumn, rightColumn);
+            names.add(label("Left", leftName, Pos.TOP_LEFT), 0, 0);
+            names.add(label("Right", rightName, Pos.TOP_RIGHT), 1, 0);
+
+            var actions = new HBox(8, slider, fit, close);
+            actions.setAlignment(Pos.CENTER);
+            var toolbar = new VBox(5, names, actions);
+            toolbar.setMaxSize(900, StackPane.USE_PREF_SIZE);
             toolbar.getStyleClass().add("compare-toolbar");
             var controls = new StackPane(toolbar);
             controls.setPickOnBounds(false);
@@ -170,9 +185,9 @@ final class WipeOverlay {
 
             var a = left.getServer();
             var b = right.getServer();
-            attachPlane(toolbar, "Z slice", a.nZSlices(), b.nZSlices(),
+            attachPlane(actions, "Z slice", a.nZSlices(), b.nZSlices(),
                     left.zPositionProperty(), left::setZPosition, right::setZPosition);
-            attachPlane(toolbar, "Time", a.nTimepoints(), b.nTimepoints(),
+            attachPlane(actions, "Time", a.nTimepoints(), b.nTimepoints(),
                     left.tPositionProperty(), left::setTPosition, right::setTPosition);
 
             pane.getChildren().addAll(rightView, line, grip, controls);
@@ -181,6 +196,8 @@ final class WipeOverlay {
             base.heightProperty().addListener(resize);
             left.addViewerListener(this);
             left.rotationProperty().addListener(camera);
+            left.getImageDisplay().eventCountProperty().addListener(display);
+            syncDisplay();
             resizeOverlay();
             syncCamera();
         }
@@ -189,12 +206,34 @@ final class WipeOverlay {
             pane.resizeRelocate(0, 0, base.getWidth(), base.getHeight());
         }
 
-        private Label label(String name) {
+        private Label label(String side, String name, Pos alignment) {
             var label = new Label(name);
-            label.setMaxWidth(145);
+            label.setId("ci-tools-" + side.toLowerCase(java.util.Locale.ROOT) + "-name");
+            label.setAccessibleText(side + " image: " + name);
+            label.setWrapText(true);
+            label.setAlignment(alignment);
+            label.setMaxWidth(Double.MAX_VALUE);
             label.setMinWidth(0);
+            label.setMinHeight(StackPane.USE_PREF_SIZE);
             label.setTooltip(new Tooltip(name));
             return label;
+        }
+
+        private void syncDisplay() {
+            var source = left.getImageDisplay();
+            var target = right.getImageDisplay();
+            if (target.updateFromDisplay(source))
+                return;
+            // Layouts can differ when an export excludes channels.
+            for (var channel : target.availableChannels()) {
+                for (var other : source.availableChannels()) {
+                    if (channel.getClass() == other.getClass() && channel.getName().equals(other.getName())) {
+                        if (channel.getMinDisplay() != other.getMinDisplay() || channel.getMaxDisplay() != other.getMaxDisplay())
+                            target.setMinMaxDisplay(channel, other.getMinDisplay(), other.getMaxDisplay());
+                        break;
+                    }
+                }
+            }
         }
 
         private void attachPlane(HBox toolbar, String name, int leftCount, int rightCount,
@@ -260,6 +299,7 @@ final class WipeOverlay {
 
         void detach() {
             left.rotationProperty().removeListener(camera);
+            left.getImageDisplay().eventCountProperty().removeListener(display);
             left.removeViewerListener(this);
             removePlaneListeners.forEach(Runnable::run);
             base.widthProperty().removeListener(resize);
