@@ -42,21 +42,25 @@
     -fx-border-radius: 6px;
 }
 
-.ci-tools .compare-viewport {
-    -fx-background-color: #171d1d;
-    -fx-border-color: -ci-tools-border;
+.ci-tools-wipe .compare-toolbar {
+    -fx-background-color: rgba(33, 44, 43, 0.96);
+    -fx-background-radius: 8px;
+    -fx-padding: 6 9;
+    -fx-border-color: rgba(163, 186, 184, 0.55);
+    -fx-border-radius: 8px;
 }
 
-.ci-tools .compare-grip {
+.ci-tools-wipe .compare-toolbar .label {
     -fx-text-fill: white;
-    -fx-background-color: -ci-tools-accent;
+    -fx-font-weight: bold;
+}
+
+.ci-tools-wipe .compare-grip {
+    -fx-text-fill: white;
+    -fx-background-color: #176d64;
     -fx-background-radius: 20;
     -fx-border-color: white;
     -fx-border-radius: 20;
     -fx-padding: 5 8;
-    -fx-font-weight: bold;
-}
-
-.ci-tools .compare-left, .ci-tools .compare-right {
     -fx-font-weight: bold;
 }

@@ -30,6 +30,7 @@ public final class CIToolsExtension implements QuPathExtension {
     private boolean installed;
     private TreeView<?> projectTree;
     private Stage stage;
+    private WipeOverlay comparison;
     private CompareTab compare;
     private Tab comparePage;
     private TabPane tabs;
@@ -39,6 +40,7 @@ public final class CIToolsExtension implements QuPathExtension {
         if (installed)
             return;
         installed = true;
+        comparison = new WipeOverlay(qupath);
         var menu = qupath.getMenu("Extensions>" + NAME, true);
         menu.setGraphic(CIToolsIcon.view(16));
         var compareAction = new MenuItem(ACTION);
@@ -81,21 +83,25 @@ public final class CIToolsExtension implements QuPathExtension {
         stage.setTitle(NAME);
         stage.initOwner(qupath.getStage());
         stage.setMinWidth(580);
-        stage.setMinHeight(470);
+        stage.setResizable(false);
         CIToolsIcon.apply(stage);
         var title = new Label(NAME);
         title.getStyleClass().add("ci-tools-title");
         var header = new HBox(10, CIToolsIcon.view(32), title);
         header.getStyleClass().add("ci-tools-header");
         header.setAlignment(Pos.CENTER_LEFT);
-        compare = new CompareTab(qupath);
+        compare = new CompareTab(qupath, comparison, () -> {
+            stage.hide();
+            qupath.getStage().toFront();
+            qupath.getViewer().getView().requestFocus();
+        });
         comparePage = new Tab("Compare", compare);
         comparePage.setClosable(false);
         tabs = new TabPane(comparePage);
         var root = new BorderPane(tabs);
         root.setTop(header);
         root.getStyleClass().add("ci-tools");
-        var scene = new Scene(root, 960, 690);
+        var scene = new Scene(root, 620, 192);
         scene.getStylesheets().add(CIToolsExtension.class.getResource("workspace.css").toExternalForm());
         stage.setScene(scene);
 
