@@ -2,11 +2,16 @@ package qupath.ext.citools;
 
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
+import javafx.beans.Observable;
+import javafx.collections.FXCollections;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.Slider;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.slf4j.LoggerFactory;
@@ -17,94 +22,153 @@ import qupath.lib.projects.Project;
 import qupath.lib.projects.ProjectImageEntry;
 
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 final class CompareTab extends VBox {
     private static final org.slf4j.Logger logger = LoggerFactory.getLogger(CompareTab.class);
 
     private final QuPathGUI qupath;
     private final WipeOverlay comparison;
-    private final Runnable onOpen;
-    private final ComboBox<ProjectImageEntry<BufferedImage>> left = imageBox("Left image");
-    private final ComboBox<ProjectImageEntry<BufferedImage>> right = imageBox("Right image");
+    private final Consumer<Boolean> onOpen;
+    private final Runnable onLayoutChanged;
+    private final ComboBox<Integer> imageCount = new ComboBox<>(FXCollections.observableArrayList(2, 3, 4));
+    private final List<ComboBox<ProjectImageEntry<BufferedImage>>> imageBoxes =
+            List.of(imageBox(1), imageBox(2), imageBox(3), imageBox(4));
+    private final List<Label> imageLabels = List.of(new Label(), new Label(), new Label(), new Label());
+    private final Slider leftRight = dialogSlider("Left / right", "ci-tools-dialog-slider");
+    private final Slider upDown = dialogSlider("Up / down", "ci-tools-dialog-slider-y");
+    private final VBox dividerControls = new VBox(5,
+            sliderRow("Left / right", leftRight), sliderRow("Up / down", upDown));
     private final Label status = new Label();
+    private WipeOverlay.Dividers dividers;
     private long requestId;
     private boolean disposed;
 
-    CompareTab(QuPathGUI qupath, WipeOverlay comparison, Runnable onOpen) {
+    CompareTab(QuPathGUI qupath, WipeOverlay comparison, Consumer<Boolean> onOpen, Runnable onLayoutChanged) {
         super(9);
         this.qupath = qupath;
         this.comparison = comparison;
         this.onOpen = onOpen;
+        this.onLayoutChanged = onLayoutChanged;
         getStyleClass().add("compare-body");
+
+        imageCount.setId("ci-tools-image-count");
+        imageCount.setAccessibleText("Number of images");
+        imageCount.setValue(2);
         var compare = new Button("Compare");
         compare.setId("ci-tools-run-compare");
         compare.getStyleClass().add("ci-tools-primary");
-        compare.disableProperty().bind(left.valueProperty().isNull().or(right.valueProperty().isNull())
-                .or(Bindings.equal(left.valueProperty(), right.valueProperty())));
+        var inputs = new ArrayList<Observable>();
+        inputs.add(imageCount.valueProperty());
+        imageBoxes.forEach(box -> inputs.add(box.valueProperty()));
+        compare.disableProperty().bind(Bindings.createBooleanBinding(
+                () -> chosenImages().size() != imageCount.getValue(), inputs.toArray(Observable[]::new)));
         compare.setOnAction(event -> load());
 
         var choices = new GridPane(10, 5);
         choices.getStyleClass().add("compare-card");
-        choices.addRow(0, new Label("Left image"), left, compare);
-        choices.addRow(1, new Label("Right image"), right);
-        GridPane.setHgrow(left, Priority.ALWAYS);
-        GridPane.setHgrow(right, Priority.ALWAYS);
+        var countLabel = new Label("Images");
+        countLabel.setLabelFor(imageCount);
+        choices.addRow(0, countLabel, imageCount, compare);
+        for (int i = 0; i < imageBoxes.size(); i++) {
+            var box = imageBoxes.get(i);
+            var label = imageLabels.get(i);
+            label.setLabelFor(box);
+            choices.addRow(i + 1, label, box);
+            GridPane.setHgrow(box, Priority.ALWAYS);
+            label.managedProperty().bind(label.visibleProperty());
+            box.managedProperty().bind(box.visibleProperty());
+            box.valueProperty().addListener((obs, before, after) -> cancelLoad());
+        }
 
+        dividerControls.getStyleClass().add("compare-card");
+        dividerControls.managedProperty().bind(dividerControls.visibleProperty());
+        dividerControls.setVisible(false);
         status.setWrapText(true);
-        getChildren().addAll(choices, status);
-        left.valueProperty().addListener((obs, before, after) -> cancelLoad());
-        right.valueProperty().addListener((obs, before, after) -> cancelLoad());
+        getChildren().addAll(choices, dividerControls, status);
+        updateImageRoles();
+        imageCount.valueProperty().addListener((obs, before, after) -> {
+            updateImageRoles();
+            cancelLoad();
+            onLayoutChanged.run();
+        });
     }
 
     void select(Project<BufferedImage> project, List<ProjectImageEntry<BufferedImage>> selected) {
-        left.getItems().setAll(project == null ? List.of() : project.getImageList());
-        right.getItems().setAll(left.getItems());
-        if (selected.size() == 2) {
-            left.setValue(selected.get(0));
-            right.setValue(selected.get(1));
-            load();
-        } else {
-            left.setValue(null);
-            right.setValue(null);
-            cancelLoad();
+        var images = project == null ? List.<ProjectImageEntry<BufferedImage>>of() : project.getImageList();
+        imageCount.setValue(selected.isEmpty() ? 2 : selected.size());
+        for (int i = 0; i < imageBoxes.size(); i++) {
+            var box = imageBoxes.get(i);
+            box.getItems().setAll(images);
+            box.setValue(i < selected.size() ? selected.get(i) : null);
         }
+        cancelLoad();
+        if (!selected.isEmpty())
+            load();
+    }
+
+    private void updateImageRoles() {
+        var roles = WipeOverlay.imageRoles(imageCount.getValue());
+        for (int i = 0; i < imageBoxes.size(); i++) {
+            var box = imageBoxes.get(i);
+            var label = imageLabels.get(i);
+            boolean visible = i < roles.size();
+            box.setVisible(visible);
+            label.setVisible(visible);
+            if (visible) {
+                String text = roles.get(i) + " image";
+                box.setPromptText(text);
+                box.setAccessibleText(text);
+                label.setText(text);
+            }
+        }
+    }
+
+    private List<ProjectImageEntry<BufferedImage>> chosenImages() {
+        return imageBoxes.subList(0, imageCount.getValue()).stream()
+                .map(ComboBox::getValue)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     private void cancelLoad() {
         requestId++;
         status.setText(qupath.getProject() == null ? "Open a QuPath project to compare images."
-                : "Choose two images to compare in the QuPath viewer.");
+                : "Choose " + imageCount.getValue() + " different images to compare in the QuPath viewer.");
     }
 
     private void load() {
-        var a = left.getValue();
-        var b = right.getValue();
+        var entries = chosenImages();
         var project = qupath.getProject();
         var viewer = qupath.getViewer();
-        if (a == null || b == null || a.equals(b) || project == null || viewer == null)
+        if (entries.size() != imageCount.getValue() || project == null || viewer == null)
             return;
         var initialImage = viewer.getImageData();
         long id = ++requestId;
         status.setText("Loading comparison…");
         Thread.ofVirtual().name("ci-tools-image-loading").start(() -> {
-            ImageData<BufferedImage> data = null;
+            var images = new ArrayList<ImageData<BufferedImage>>();
             try {
-                data = b.readImageData();
-                var server = data.getServer();
-                qupath.getImageRegionStore().getThumbnail(server, server.nZSlices() / 2, 0, true);
-                var loaded = data;
-                Platform.runLater(() -> present(id, project, viewer, initialImage, a, b, loaded));
+                for (var entry : entries.subList(1, entries.size())) {
+                    var data = entry.readImageData();
+                    images.add(data);
+                    var server = data.getServer();
+                    qupath.getImageRegionStore().getThumbnail(server, server.nZSlices() / 2, 0, true);
+                }
+                Platform.runLater(() -> present(id, project, viewer, initialImage, entries, images));
             } catch (Exception | LinkageError e) {
-                WipeOverlay.closeImage(data);
+                images.forEach(WipeOverlay::closeImage);
                 Platform.runLater(() -> error(id, e));
             }
         });
     }
 
     private void present(long id, Project<BufferedImage> project, QuPathViewer viewer,
-                         ImageData<BufferedImage> initialImage, ProjectImageEntry<BufferedImage> a,
-                         ProjectImageEntry<BufferedImage> b, ImageData<BufferedImage> data) {
+                         ImageData<BufferedImage> initialImage, List<ProjectImageEntry<BufferedImage>> entries,
+                         List<ImageData<BufferedImage>> images) {
         boolean opened = false;
         try {
             if (disposed || id != requestId)
@@ -113,23 +177,44 @@ final class CompareTab extends VBox {
                 status.setText("The active viewer changed. Click Compare to try again.");
                 return;
             }
-            if ((initialImage == null || project.getEntry(initialImage) != a) && !qupath.openImageEntry(a)) {
-                status.setText("The left image could not be opened. Click Compare to try again.");
+            var first = entries.getFirst();
+            if ((initialImage == null || project.getEntry(initialImage) != first) && !qupath.openImageEntry(first)) {
+                status.setText("The first image could not be opened. Click Compare to try again.");
                 return;
             }
             var target = qupath.getViewer();
             if (disposed || id != requestId || qupath.getProject() != project || target == null
-                    || target.getImageData() == null || project.getEntry(target.getImageData()) != a)
+                    || target.getImageData() == null || project.getEntry(target.getImageData()) != first)
                 return;
-            comparison.show(target, a.getImageName(), b.getImageName(), data);
+            boolean multipleRows = entries.size() > 2;
+            var controls = comparison.show(target, entries.stream().map(ProjectImageEntry::getImageName).toList(),
+                    images, () -> showDividers(null));
             opened = true;
-            onOpen.run();
+            status.setText("");
+            if (multipleRows)
+                showDividers(controls);
+            onOpen.accept(multipleRows);
         } catch (Exception | LinkageError e) {
             error(id, e);
         } finally {
             if (!opened)
-                WipeOverlay.closeImage(data);
+                images.forEach(WipeOverlay::closeImage);
         }
+    }
+
+    private void showDividers(WipeOverlay.Dividers controls) {
+        if (dividers != null) {
+            leftRight.valueProperty().unbindBidirectional(dividers.leftRight());
+            upDown.valueProperty().unbindBidirectional(dividers.upDown());
+        }
+        dividers = controls;
+        if (controls != null) {
+            leftRight.valueProperty().bindBidirectional(controls.leftRight());
+            upDown.valueProperty().bindBidirectional(controls.upDown());
+        }
+        dividerControls.setVisible(controls != null);
+        if (!disposed)
+            onLayoutChanged.run();
     }
 
     private void error(long id, Throwable error) {
@@ -140,10 +225,9 @@ final class CompareTab extends VBox {
         }
     }
 
-    private static ComboBox<ProjectImageEntry<BufferedImage>> imageBox(String text) {
+    private static ComboBox<ProjectImageEntry<BufferedImage>> imageBox(int position) {
         var box = new ComboBox<ProjectImageEntry<BufferedImage>>();
-        box.setPromptText(text);
-        box.setAccessibleText(text);
+        box.setId("ci-tools-image-" + position);
         box.setMaxWidth(Double.MAX_VALUE);
         box.setPrefWidth(390);
         box.setCellFactory(list -> imageCell());
@@ -161,7 +245,25 @@ final class CompareTab extends VBox {
         };
     }
 
+    private static Slider dialogSlider(String label, String id) {
+        var slider = new Slider(0, 1, 0.5);
+        slider.setId(id);
+        slider.setAccessibleText(label + " divider");
+        HBox.setHgrow(slider, Priority.ALWAYS);
+        return slider;
+    }
+
+    private static HBox sliderRow(String text, Slider slider) {
+        var label = new Label(text);
+        label.setLabelFor(slider);
+        label.setMinWidth(75);
+        var row = new HBox(8, label, slider);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
     void dispose() {
         disposed = true;
+        showDividers(null);
     }
 }

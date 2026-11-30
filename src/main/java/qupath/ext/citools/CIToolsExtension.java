@@ -46,7 +46,7 @@ public final class CIToolsExtension implements QuPathExtension {
         var compareAction = new MenuItem(ACTION);
         compareAction.setOnAction(event -> {
             installProjectMenu(qupath);
-            show(qupath, ProjectSelection.pair(projectTree, qupath));
+            show(qupath, ProjectSelection.images(projectTree, qupath));
         });
         menu.getItems().add(compareAction);
         Platform.runLater(() -> installProjectMenu(qupath));
@@ -61,12 +61,12 @@ public final class CIToolsExtension implements QuPathExtension {
         projectTree = tree;
         var action = new MenuItem(ACTION, CIToolsIcon.view(16));
         action.disableProperty().bind(Bindings.createBooleanBinding(
-                () -> ProjectSelection.pair(tree, qupath).size() != 2,
+                () -> ProjectSelection.images(tree, qupath).isEmpty(),
                 tree.getSelectionModel().getSelectedItems(), qupath.projectProperty()));
         action.setOnAction(event -> {
-            var pair = ProjectSelection.pair(tree, qupath);
-            if (pair.size() == 2)
-                show(qupath, pair);
+            var selected = ProjectSelection.images(tree, qupath);
+            if (!selected.isEmpty())
+                show(qupath, selected);
         });
         tree.getContextMenu().getItems().addAll(new SeparatorMenuItem(), action);
     }
@@ -74,7 +74,7 @@ public final class CIToolsExtension implements QuPathExtension {
     private void show(QuPathGUI qupath, List<ProjectImageEntry<BufferedImage>> selection) {
         if (stage != null) {
             tabs.getSelectionModel().select(comparePage);
-            if (selection.size() == 2)
+            if (!selection.isEmpty())
                 compare.select(qupath.getProject(), selection);
             stage.toFront();
             return;
@@ -90,18 +90,21 @@ public final class CIToolsExtension implements QuPathExtension {
         var header = new HBox(10, CIToolsIcon.view(32), title);
         header.getStyleClass().add("ci-tools-header");
         header.setAlignment(Pos.CENTER_LEFT);
-        compare = new CompareTab(qupath, comparison, () -> {
-            stage.hide();
-            qupath.getStage().toFront();
-            qupath.getViewer().getView().requestFocus();
-        });
+        compare = new CompareTab(qupath, comparison, multipleRows -> {
+            if (!multipleRows) {
+                stage.hide();
+                qupath.getStage().toFront();
+                qupath.getViewer().getView().requestFocus();
+            }
+        }, stage::sizeToScene);
         comparePage = new Tab("Compare", compare);
         comparePage.setClosable(false);
         tabs = new TabPane(comparePage);
         var root = new BorderPane(tabs);
         root.setTop(header);
         root.getStyleClass().add("ci-tools");
-        var scene = new Scene(root, 620, 192);
+        root.setPrefWidth(620);
+        var scene = new Scene(root);
         scene.getStylesheets().add(CIToolsExtension.class.getResource("workspace.css").toExternalForm());
         stage.setScene(scene);
 
@@ -127,7 +130,7 @@ public final class CIToolsExtension implements QuPathExtension {
 
     @Override
     public String getDescription() {
-        return "Compare two QuPath project images with a synchronized slider.";
+        return "Compare two to four QuPath project images with synchronized dividers.";
     }
 
     @Override

@@ -1,23 +1,25 @@
 # CI Tools for QuPath
 
-A tabbed workspace for microscopy tools. The **Compare** tab shows two images
-from the same QuPath project in the main QuPath viewer using a draggable divider.
+A tabbed workspace for microscopy tools. The **Compare** tab shows two to four
+images from the same QuPath project in the main QuPath viewer.
 
 ## Compare project images
 
-1. Select two image rows in the Project tab using Ctrl-click or Cmd-click.
+1. Select two to four image rows in the Project tab using Ctrl-click or Cmd-click.
 2. Right-click the selection and choose **Compare images…**. You can also use
    **Extensions → CI Tools → Compare images…**.
-3. Drag the divider in the viewer or use the slider above the image. Use the
-   QuPath viewer controls to pan, zoom or rotate both images. Choose **Fit**
-   to fit the comparison, and **Close** to return to the left image.
-   The names appear above the slider. QuPath's **Brightness/Contrast** controls
-   apply to both images when their channels match.
+3. Drag the handles in the viewer or use the sliders. Two images appear side by
+   side. With three images, the third spans the bottom row. Four images fill the
+   four quadrants. For three or four images, both sliders are also available in
+   the Compare dialog.
+4. Pan, zoom or rotate with the QuPath viewer controls. Choose **Fit** to fit
+   all the images, and **Close** to return to the first image. QuPath's
+   **Brightness/Contrast** controls apply to images with matching channels.
 
-To choose images manually, open the extension menu with fewer than two images
-selected, set the left and right images in the **Compare** tab, and click
-**Compare**. The extension uses QuPath's tiled renderer and shared image cache.
-Pyramidal images such as whole slides retain their resolution levels.
+To choose images manually, open the extension menu with no image rows selected.
+Set the image count and the image for each position, then click **Compare**.
+The extension uses QuPath's tiled renderer and shared image cache. Pyramidal
+images such as whole slides retain their resolution levels.
 
 Images share pixel coordinates from their upper-left corner. Use aligned images
 for before/after comparisons. Z and time controls appear when the selected

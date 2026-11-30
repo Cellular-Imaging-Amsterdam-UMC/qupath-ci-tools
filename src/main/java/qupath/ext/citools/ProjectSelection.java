@@ -33,14 +33,17 @@ final class ProjectSelection {
         return null;
     }
 
-    static List<ProjectImageEntry<BufferedImage>> pair(TreeView<?> tree, QuPathGUI qupath) {
+    static List<ProjectImageEntry<BufferedImage>> images(TreeView<?> tree, QuPathGUI qupath) {
         var project = qupath.getProject();
-        if (tree == null || project == null || tree.getSelectionModel().getSelectedItems().size() != 2)
+        if (tree == null || project == null)
             return List.of();
-        var entries = tree.getSelectionModel().getSelectedItems().stream()
+        var rows = tree.getSelectionModel().getSelectedItems();
+        if (rows.size() < 2 || rows.size() > 4)
+            return List.of();
+        var entries = rows.stream()
                 .map(item -> entry(item.getValue()))
                 .filter(Objects::nonNull).distinct().filter(project.getImageList()::contains).toList();
-        return entries.size() == 2 ? entries : List.of();
+        return entries.size() == rows.size() ? entries : List.of();
     }
 
     private static TreeView<?> findTree(Node node, boolean projectBrowser) {
