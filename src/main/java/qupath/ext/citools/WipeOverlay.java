@@ -258,9 +258,9 @@ final class WipeOverlay {
             leftRight.setAccessibleText(multipleRows ? "Left / right divider" : "Comparison slider");
             leftRight.setMinWidth(45);
             HBox.setHgrow(leftRight, Priority.ALWAYS);
-            var fit = new Button("Fit");
+            var fit = CiUi.button("Fit");
             fit.setOnAction(event -> fit());
-            var close = new Button("Close");
+            var close = CiUi.button("Close");
             close.setId("ci-tools-stop-compare");
             close.setOnAction(event -> {
                 stop();

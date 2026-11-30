@@ -58,7 +58,7 @@ final class CompareTab extends VBox {
         imageCount.setId("ci-tools-image-count");
         imageCount.setAccessibleText("Number of images");
         imageCount.setValue(2);
-        var compare = new Button("Compare");
+        var compare = CiUi.button("Compare");
         compare.setId("ci-tools-run-compare");
         compare.getStyleClass().add("ci-tools-primary");
         var inputs = new ArrayList<Observable>();
@@ -73,7 +73,20 @@ final class CompareTab extends VBox {
         choices.getStyleClass().add("compare-card");
         var countLabel = new Label("Images");
         countLabel.setLabelFor(imageCount);
-        choices.addRow(0, countLabel, imageCount, compare);
+        var pick = CiUi.button("Choose images…");
+        pick.setOnAction(event -> {
+            var project = qupath.getProject();
+            if (project == null) return;
+            CiUi.chooseImages(qupath, getScene().getWindow(), project.getImageList(), chosenImages(),
+                    "Compare images", "Move two to four images to the right-hand list.").ifPresent(chosen -> {
+                if (chosen.size() < 2 || chosen.size() > 4) {
+                    status.setText("Choose two to four distinct images.");
+                    return;
+                }
+                showSelection(project, chosen);
+            });
+        });
+        choices.addRow(0, countLabel, new HBox(8, imageCount, pick));
         for (int i = 0; i < imageBoxes.size(); i++) {
             var box = imageBoxes.get(i);
             var label = imageLabels.get(i);
@@ -93,7 +106,9 @@ final class CompareTab extends VBox {
         status.managedProperty().bind(status.visibleProperty());
         status.visibleProperty().bind(status.textProperty().isNotEmpty());
         status.textProperty().addListener((obs, before, after) -> onLayoutChanged.run());
-        getChildren().addAll(choices, dividerControls, status);
+        var footer = new HBox(compare);
+        footer.setAlignment(Pos.CENTER_RIGHT);
+        getChildren().addAll(choices, dividerControls, status, footer);
         updateImageRoles();
         imageCount.valueProperty().addListener((obs, before, after) -> {
             updateImageRoles();
@@ -103,6 +118,11 @@ final class CompareTab extends VBox {
     }
 
     void select(Project<BufferedImage> project, List<ProjectImageEntry<BufferedImage>> selected) {
+        showSelection(project, selected);
+        if (!selected.isEmpty()) load(true);
+    }
+
+    private void showSelection(Project<BufferedImage> project, List<ProjectImageEntry<BufferedImage>> selected) {
         var images = project == null ? List.<ProjectImageEntry<BufferedImage>>of() : project.getImageList();
         imageCount.setValue(selected.isEmpty() ? 2 : selected.size());
         for (int i = 0; i < imageBoxes.size(); i++) {
@@ -111,8 +131,7 @@ final class CompareTab extends VBox {
             box.setValue(i < selected.size() ? selected.get(i) : null);
         }
         cancelLoad();
-        if (!selected.isEmpty())
-            load(true);
+
     }
 
     private void updateImageRoles() {
