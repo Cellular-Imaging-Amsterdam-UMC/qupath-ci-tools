@@ -17,6 +17,12 @@
     -fx-font-weight: bold;
 }
 
+.ci-tools .compare-scroll,
+.ci-tools .compare-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
 .ci-tools .compare-body {
     -fx-padding: 10 12;
 }

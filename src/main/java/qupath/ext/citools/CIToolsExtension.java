@@ -4,15 +4,18 @@ import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ChangeListener;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TreeView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 import qupath.lib.common.Version;
 import qupath.lib.gui.QuPathGUI;
@@ -83,24 +86,36 @@ public final class CIToolsExtension implements QuPathExtension {
         stage.setTitle(NAME);
         stage.initOwner(qupath.getStage());
         stage.setMinWidth(580);
-        stage.setResizable(false);
+        double maxHeight = heightLimit(screenBounds(qupath.getStage()));
+        stage.setMaxHeight(maxHeight);
+        stage.setHeight(Math.min(440, maxHeight));
         CIToolsIcon.apply(stage);
         var title = new Label(NAME);
         title.getStyleClass().add("ci-tools-title");
         var header = new HBox(10, CIToolsIcon.view(32), title);
         header.getStyleClass().add("ci-tools-header");
         header.setAlignment(Pos.CENTER_LEFT);
-        compare = new CompareTab(qupath, comparison, multipleRows -> {
-            if (!multipleRows) {
-                stage.hide();
+        var dialogStage = stage;
+        var scroll = new ScrollPane();
+        scroll.setFitToWidth(true);
+        scroll.setMinHeight(0);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scroll.getStyleClass().add("compare-scroll");
+        var root = new BorderPane();
+        Runnable resize = () -> Platform.runLater(() -> resizeDialog(dialogStage, root, scroll));
+        compare = new CompareTab(qupath, comparison, keepDialog -> {
+            if (!keepDialog) {
+                dialogStage.hide();
                 qupath.getStage().toFront();
                 qupath.getViewer().getView().requestFocus();
             }
-        }, stage::sizeToScene);
-        comparePage = new Tab("Compare", compare);
+        }, resize);
+        scroll.setContent(compare);
+        comparePage = new Tab("Compare", scroll);
         comparePage.setClosable(false);
         tabs = new TabPane(comparePage);
-        var root = new BorderPane(tabs);
+        root.setCenter(tabs);
         root.setTop(header);
         root.getStyleClass().add("ci-tools");
         root.setPrefWidth(620);
@@ -119,9 +134,47 @@ public final class CIToolsExtension implements QuPathExtension {
             tabs = null;
             comparePage = null;
         });
-        stage.show();
+        dialogStage.setOnShown(event -> resize.run());
+        var moved = (javafx.beans.InvalidationListener) obs -> {
+            if (dialogStage.isShowing() && dialogStage.getMaxHeight() != heightLimit(screenBounds(dialogStage)))
+                resize.run();
+        };
+        dialogStage.xProperty().addListener(moved);
+        dialogStage.yProperty().addListener(moved);
+        dialogStage.show();
         compare.select(qupath.getProject(), selection);
     }
+
+    private static void resizeDialog(Stage dialog, BorderPane root, ScrollPane scroll) {
+        if (!dialog.isShowing())
+            return;
+        root.applyCss();
+        root.layout();
+        var viewport = scroll.getViewportBounds();
+        double contentWidth = viewport.getWidth() > 0 ? viewport.getWidth() : dialog.getScene().getWidth();
+        double contentHeight = scroll.getContent().prefHeight(contentWidth);
+        // The scene, tabs and window frame consume the height outside the viewport.
+        double chromeHeight = Math.max(0, dialog.getHeight() - viewport.getHeight());
+        double neededHeight = Math.ceil(contentHeight + chromeHeight + 3);
+        var bounds = screenBounds(dialog);
+        double maxHeight = heightLimit(bounds);
+        double desiredHeight = Math.min(Math.max(dialog.getHeight(), neededHeight), maxHeight);
+        dialog.setMaxHeight(maxHeight);
+        if (Math.abs(dialog.getHeight() - desiredHeight) > 1)
+            dialog.setHeight(desiredHeight);
+        if (dialog.getY() + dialog.getHeight() > bounds.getMaxY())
+            dialog.setY(bounds.getMaxY() - dialog.getHeight());
+    }
+
+    private static Rectangle2D screenBounds(Stage dialog) {
+        return Screen.getScreensForRectangle(dialog.getX() + dialog.getWidth() / 2, dialog.getY(), 1, 1)
+                .stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
+    }
+
+    private static double heightLimit(Rectangle2D bounds) {
+        return Math.floor(bounds.getHeight() * 0.70);
+    }
+
 
     @Override
     public String getName() {

@@ -7,17 +7,18 @@ images from the same QuPath project in the main QuPath viewer.
 
 1. Select two to four image rows in the Project tab using Ctrl-click or Cmd-click.
 2. Right-click the selection and choose **Compare images…**. You can also use
-   **Extensions → CI Tools → Compare images…**.
+   **Extensions → CI Tools → Compare images…**. QuPath may ask to save the current image. The dialog closes when the viewer comparison is ready.
 3. Drag the handles in the viewer or use the sliders. Two images appear side by
    side. With three images, the third spans the bottom row. Four images fill the
-   four quadrants. For three or four images, both sliders are also available in
-   the Compare dialog.
+   four quadrants. For manual comparisons of three or four images, both sliders
+   are also available in the Compare dialog.
 4. Pan, zoom or rotate with the QuPath viewer controls. Choose **Fit** to fit
    all the images, and **Close** to return to the first image. QuPath's
    **Brightness/Contrast** controls apply to images with matching channels.
 
 To choose images manually, open the extension menu with no image rows selected.
 Set the image count and the image for each position, then click **Compare**.
+The dialog scrolls when its controls need more than 70% of the available screen height.
 The extension uses QuPath's tiled renderer and shared image cache. Pyramidal
 images such as whole slides retain their resolution levels.
 
