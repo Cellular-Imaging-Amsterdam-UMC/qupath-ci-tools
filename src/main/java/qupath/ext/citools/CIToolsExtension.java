@@ -47,12 +47,12 @@ public final class CIToolsExtension implements QuPathExtension {
         comparison = new WipeOverlay(qupath);
         var menu = qupath.getMenu("Extensions>" + NAME, true);
         menu.setGraphic(CIToolsIcon.view(16));
-        var compareAction = new MenuItem(ACTION);
+        var compareAction = CiUi.item(ACTION);
         compareAction.setOnAction(event -> {
             installProjectMenu(qupath);
             show(qupath, ProjectSelection.images(projectTree, qupath));
         });
-        var calibrate = new MenuItem("Calibration…", CiUi.iconFor("calibration"));
+        var calibrate = CiUi.item("Calibration…", CiUi.iconFor("calibration"));
         calibrate.setOnAction(event -> show(qupath, List.of(), true));
         menu.getItems().addAll(compareAction, calibrate);
         Platform.runLater(() -> installProjectMenu(qupath));
@@ -65,7 +65,7 @@ public final class CIToolsExtension implements QuPathExtension {
         if (tree == null || tree.getContextMenu() == null)
             return;
         projectTree = tree;
-        var action = new MenuItem(ACTION, CIToolsIcon.view(16));
+        var action = CiUi.item(ACTION, CIToolsIcon.view(16));
         action.disableProperty().bind(Bindings.createBooleanBinding(
                 () -> ProjectSelection.images(tree, qupath).isEmpty(),
                 tree.getSelectionModel().getSelectedItems(), qupath.projectProperty()));

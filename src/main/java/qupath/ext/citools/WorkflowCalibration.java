@@ -37,10 +37,16 @@ public final class WorkflowCalibration {
     }
 
     public static JsonObject configure(QuPathGUI gui, ImageData<BufferedImage> image, JsonObject old) {
+        return configure(gui, gui.getStage(), image, old);
+    }
+
+    public static JsonObject configure(QuPathGUI gui, javafx.stage.Window owner,
+                                       ImageData<BufferedImage> image, JsonObject old) {
         var inputs = new CalibrationPane(image);
         if (!old.isEmpty()) inputs.load(JSON.fromJson(old, Settings.class));
         var dialog = CiUi.<Settings>dialog();
-        dialog.initOwner(gui.getStage());
+        dialog.initOwner(owner);
+        if (owner != gui.getStage()) dialog.initModality(javafx.stage.Modality.NONE);
         dialog.setTitle("CI Tools · Calibration · Workflow settings");
         dialog.getDialogPane().setContent(inputs);
         var save = new ButtonType("Save step", ButtonBar.ButtonData.OK_DONE);
