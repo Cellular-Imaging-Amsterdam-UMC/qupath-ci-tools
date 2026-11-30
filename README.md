@@ -27,6 +27,15 @@ for before/after comparisons. Z and time controls appear when the selected
 images have those axes. If one image has fewer slices or time points, it stays
 at its last available plane when you move further.
 
+## Calibration
+
+Open **Extensions → CI Tools → Calibration…**. Set X and Y pixel size in
+micrometers for the active image. Optionally set Z spacing in micrometers
+and the time interval in seconds. Empty optional fields retain the existing
+metadata. Apply the calibration and save the image data to keep it in the project.
+The **Calibration** workflow step applies and saves the same settings on all
+its input project entries.
+
 ## Install and build
 
 Requires QuPath 0.7.0. Put the [release JAR](https://github.com/Cellular-Imaging-Amsterdam-UMC/qupath-ci-tools/releases)

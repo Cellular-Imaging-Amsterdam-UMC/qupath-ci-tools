@@ -36,6 +36,7 @@ public final class CIToolsExtension implements QuPathExtension {
     private WipeOverlay comparison;
     private CompareTab compare;
     private Tab comparePage;
+    private Tab calibrationPage;
     private TabPane tabs;
 
     @Override
@@ -51,7 +52,9 @@ public final class CIToolsExtension implements QuPathExtension {
             installProjectMenu(qupath);
             show(qupath, ProjectSelection.images(projectTree, qupath));
         });
-        menu.getItems().add(compareAction);
+        var calibrate = new MenuItem("Calibration…", CiUi.iconFor("calibration"));
+        calibrate.setOnAction(event -> show(qupath, List.of(), true));
+        menu.getItems().addAll(compareAction, calibrate);
         Platform.runLater(() -> installProjectMenu(qupath));
     }
 
@@ -75,8 +78,12 @@ public final class CIToolsExtension implements QuPathExtension {
     }
 
     private void show(QuPathGUI qupath, List<ProjectImageEntry<BufferedImage>> selection) {
+        show(qupath, selection, false);
+    }
+
+    private void show(QuPathGUI qupath, List<ProjectImageEntry<BufferedImage>> selection, boolean calibration) {
         if (stage != null) {
-            tabs.getSelectionModel().select(comparePage);
+            tabs.getSelectionModel().select(calibration ? calibrationPage : comparePage);
             if (!selection.isEmpty())
                 compare.select(qupath.getProject(), selection);
             stage.toFront();
@@ -114,7 +121,13 @@ public final class CIToolsExtension implements QuPathExtension {
         scroll.setContent(compare);
         comparePage = new Tab("Compare", scroll);
         comparePage.setClosable(false);
-        tabs = new TabPane(comparePage);
+        calibrationPage = new Tab("Calibration", WorkflowCalibration.tab(qupath));
+        calibrationPage.setClosable(false);
+        tabs = new TabPane(comparePage, calibrationPage);
+        tabs.getSelectionModel().select(calibration ? calibrationPage : comparePage);
+        tabs.getSelectionModel().selectedItemProperty().addListener((obs, oldPage, newPage) -> {
+            if (newPage == calibrationPage) calibrationPage.setContent(WorkflowCalibration.tab(qupath));
+        });
         root.setCenter(tabs);
         root.setTop(header);
         root.getStyleClass().add("ci-tools");
@@ -126,13 +139,18 @@ public final class CIToolsExtension implements QuPathExtension {
         ChangeListener<Project<BufferedImage>> changed =
                 (obs, previous, current) -> compare.select(current, List.of());
         qupath.projectProperty().addListener(changed);
+        ChangeListener<qupath.lib.images.ImageData<BufferedImage>> imageChanged =
+                (obs, before, after) -> calibrationPage.setContent(WorkflowCalibration.tab(qupath));
+        qupath.imageDataProperty().addListener(imageChanged);
         stage.setOnHidden(event -> {
             qupath.projectProperty().removeListener(changed);
+            qupath.imageDataProperty().removeListener(imageChanged);
             compare.dispose();
             stage = null;
             compare = null;
             tabs = null;
             comparePage = null;
+            calibrationPage = null;
         });
         dialogStage.setOnShown(event -> resize.run());
         var moved = (javafx.beans.InvalidationListener) obs -> {
@@ -183,7 +201,7 @@ public final class CIToolsExtension implements QuPathExtension {
 
     @Override
     public String getDescription() {
-        return "Compare two to four QuPath project images with synchronized dividers.";
+        return "Compare project images and edit spatial and temporal calibration.";
     }
 
     @Override
