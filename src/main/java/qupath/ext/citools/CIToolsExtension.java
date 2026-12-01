@@ -46,7 +46,12 @@ public final class CIToolsExtension implements QuPathExtension {
         installed = true;
         comparison = new WipeOverlay(qupath);
         var menu = qupath.getMenu("Extensions>" + NAME, true);
-        menu.setGraphic(CIToolsIcon.view(16));
+        var menuIcon = new javafx.scene.image.ImageView(new javafx.scene.image.Image(
+                CIToolsExtension.class.getResourceAsStream("workflow-step.png")));
+        menuIcon.setFitWidth(16);
+        menuIcon.setFitHeight(16);
+        menuIcon.setPreserveRatio(true);
+        menu.setGraphic(menuIcon);
         var compareAction = CiUi.item(ACTION);
         compareAction.setOnAction(event -> {
             installProjectMenu(qupath);

@@ -86,8 +86,8 @@ public final class WorkflowCalibration {
             var data = entry.readImageData();
             try (var server = data.getServer()) {
                 var save = new FutureTask<Void>(() -> {
-                    if (gui.getProject() != project || cancelled.getAsBoolean()) throw new CancellationException();
-                    var active = gui.getImageData();
+                    if (cancelled.getAsBoolean() || gui != null && gui.getProject() != project) throw new CancellationException();
+                    var active = gui == null ? null : gui.getImageData();
                     boolean same = active != null && entry.equals(project.getEntry(active));
                     if (same && active.isChanged())
                         throw new IllegalStateException("Save the active image before changing its calibration.");
@@ -99,7 +99,7 @@ public final class WorkflowCalibration {
                     }
                     return null;
                 });
-                Platform.runLater(save);
+                if (gui == null) save.run(); else Platform.runLater(save);
                 save.get();
             }
             progress.accept((i + 1.0) / entries.size(), entry.getImageName() + " · Calibration saved");
