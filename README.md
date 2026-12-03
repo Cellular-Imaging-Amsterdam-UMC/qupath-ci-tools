@@ -1,5 +1,7 @@
 # CI Tools for QuPath
 
+[QuPath CI catalog and documentation](https://cellular-imaging-amsterdam-umc.github.io/qupath-ci-catalog/)
+
 A tabbed workspace for microscopy tools. The **Compare** tab shows two to four
 images from the same QuPath project in the main QuPath viewer.
 
