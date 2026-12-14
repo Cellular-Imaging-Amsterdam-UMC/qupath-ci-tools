@@ -61,6 +61,7 @@ public final class CIToolsExtension implements QuPathExtension {
         calibrate.setOnAction(event -> show(qupath, List.of(), true));
         menu.getItems().addAll(compareAction, calibrate);
         Platform.runLater(() -> installProjectMenu(qupath));
+        CiGuide.install(qupath, menu);
     }
 
     private void installProjectMenu(QuPathGUI qupath) {
@@ -104,7 +105,7 @@ public final class CIToolsExtension implements QuPathExtension {
         CIToolsIcon.apply(stage);
         var title = new Label(NAME);
         title.getStyleClass().add("ci-tools-title");
-        var header = new HBox(10, CIToolsIcon.view(32), title);
+        var header = new HBox(10, CIToolsIcon.view(32), title, CiGuide.help());
         header.getStyleClass().add("ci-tools-header");
         header.setAlignment(Pos.CENTER_LEFT);
         var dialogStage = stage;
